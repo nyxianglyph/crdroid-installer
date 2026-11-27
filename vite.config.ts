@@ -95,7 +95,18 @@ export default defineConfig(({ mode }) => {
       outDir: "../dist-web",
       emptyOutDir: true,
       target: "chrome110",
-      rollupOptions: { input: { main: resolve(__dirname, "web/index.html") } },
+      rollupOptions: {
+        input: { main: resolve(__dirname, "web/index.html") },
+        // GitHub Pages lets browsers keep index.html for 10 minutes and a
+        // deploy replaces every file. With hashed names an index.html from
+        // before a deploy points at files that are gone and the page stays
+        // blank; with fixed names it loads the files that are there now.
+        output: {
+          entryFileNames: "assets/[name].js",
+          chunkFileNames: "assets/[name].js",
+          assetFileNames: "assets/[name][extname]",
+        },
+      },
     },
     server: { port: 5173 },
     test: { root: ".", include: ["tests/**/*.test.ts"], testTimeout: 600000 },
