@@ -296,10 +296,40 @@
 }
 
 .changelog {
-  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
   color: var(--text-2);
   font-size: 14px;
-  white-space: pre-wrap;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.changelog h4 {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.changelog h4:first-child {
+  margin-top: 0;
+}
+.changelog h4 + ul {
+  margin-top: -4px;
+}
+.changelog ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.changelog li::marker {
+  color: var(--text-3);
+}
+.changelog strong {
+  color: var(--text);
+  font-weight: 500;
 }
 
 /* --- drop zone --------------------------------------------------------- */

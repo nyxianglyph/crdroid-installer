@@ -212,12 +212,18 @@ export function FilesStep(props: {
               <div class="drop-row">
                 <div class="grow">
                   <h3>
-                    <FileZip /> 2. Choose {multi ? "the parts" : "the zip"} here
+                    <FileZip /> 2. Choose {multi ? "the parts or the full zip" : "the zip"} here
                   </h3>
                   <p>
-                    {multi
-                      ? "Drop the downloaded parts here, or choose them together. They are read from your disk, nothing is uploaded."
-                      : "Drop the downloaded zip here, or choose it. It is read from your disk, nothing is uploaded."}
+                    {multi ? (
+                      <>
+                        Drop the downloaded parts here, or choose them together. Already have the full{" "}
+                        <code>{m.zip.name}</code> from somewhere else? Choose that instead. Files are read from your
+                        disk, nothing is uploaded.
+                      </>
+                    ) : (
+                      "Drop the downloaded zip here, or choose it. It is read from your disk, nothing is uploaded."
+                    )}
                   </p>
                   {multi && picked.length > 0 && match.missing.length > 0 && (
                     <p class="still">

@@ -3,6 +3,7 @@ import { useMemo } from "preact/hooks";
 import type { InstallMode } from "../../../core/devices";
 import { Alert, Arrow, Back, Info, Phone, Shield } from "../ui/icons";
 import { type DeviceSummary, type ReleaseSummary, channelName, formatBytes, formatDate, variantName } from "./api";
+import { Markdown } from "../ui/markdown";
 import { webUsbSupported } from "./usb";
 
 export function DeviceStep(props: {
@@ -175,7 +176,7 @@ export function BuildStep(props: {
       {release?.changelog && (
         <>
           <h2 class="label section-title">Changelog</h2>
-          <div class="card changelog">{release.changelog}</div>
+          <Markdown class="card changelog" text={release.changelog} />
         </>
       )}
 
