@@ -3,7 +3,7 @@ import { DEVICES, type DeviceProfile, type InstallMode } from "../core/devices";
 import { FastbootClient } from "../core/fastboot";
 import { type Connector, InstallError, Installer, type InstallState, safetyFor } from "../core/installer";
 import { MockPhone } from "../core/mock-device";
-import { ReleasePackage } from "../core/release";
+import { ReleasePackage, ownBuildManifest } from "../core/release";
 import { makeRelease, memSource, sha256, testPartitions, type TestRelease } from "./helpers";
 
 const degas = DEVICES.degas!;
@@ -287,5 +287,21 @@ describe("installer", () => {
     await expect(pkg.verify(() => {})).rejects.toThrow(/does not match/);
     const ok = await ReleasePackage.open(memSource(rel.zip), rel.manifest, degas);
     await ok.verify(() => {});
+  });
+
+  it("installs an own rothko zip without hashes, still only the plan", async () => {
+    const rel = makeRelease(rothko);
+    const own = await ownBuildManifest(memSource(rel.zip), "mine.zip", rothko, "own-test");
+    const r = await rig({ device: rothko, rel: { ...rel, manifest: own } });
+    await r.run();
+    expect(essential(r.phone.commands)).toEqual(scriptSequence(rothko, "clean"));
+    expectWritten(r.phone, rel, rothko, "a");
+  });
+
+  it("never skips the write check for degas", async () => {
+    const rel = makeRelease(degas);
+    const unchecked = { ...rel.manifest, unverified: true, images: rel.manifest.images.map((i) => ({ ...i, sha256: "" })) };
+    const r = await rig({ rel: { ...rel, manifest: unchecked } });
+    await expect(r.run()).rejects.toThrow(/changed while it was being written/);
   });
 });

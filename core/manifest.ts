@@ -37,6 +37,11 @@ export interface ReleaseManifest {
   changelog: string;
   zip: { name: string; size: number; sha256: string; parts: ZipPart[] };
   images: ManifestImage[];
+  /**
+   * A zip the user picked, not a published release: no hashes (sha256 is ""),
+   * nothing is checked. Only for devices with ownBuilds.
+   */
+  unverified?: boolean;
 }
 
 export class ManifestError extends Error {
@@ -54,6 +59,9 @@ export function validateManifest(m: ReleaseManifest): DeviceProfile {
   if (!m || m.schema !== 1) throw new ManifestError("unknown manifest version");
   const device = getDevice(m.device);
   if (!device) throw new ManifestError(`unknown device "${m.device}"`);
+  const own = m.unverified === true;
+  if (own && !device.ownBuilds) throw new ManifestError(`${device.name} builds must be published releases`);
+  const hash = (h: string) => HEX64.test(h) || (own && h === "");
   const want = imagePartitions(device);
   const got = m.images.map((i) => i.partition);
   if (got.length !== want.length || want.some((p) => !got.includes(p)) || new Set(got).size !== got.length) {
@@ -61,19 +69,19 @@ export function validateManifest(m: ReleaseManifest): DeviceProfile {
   }
   for (const img of m.images) {
     if (!Number.isSafeInteger(img.size) || img.size <= 0) throw new ManifestError(`bad size for ${img.partition}`);
-    if (!HEX64.test(img.sha256)) throw new ManifestError(`bad sha256 for ${img.partition}`);
+    if (!hash(img.sha256)) throw new ManifestError(`bad sha256 for ${img.partition}`);
     if (!HEX8.test(img.crc32)) throw new ManifestError(`bad crc32 for ${img.partition}`);
     if (device.logical.includes(img.partition) && img.size % BLOCK !== 0) {
       throw new ManifestError(`${img.partition} is not a multiple of 4096 bytes`);
     }
   }
   if (!Array.isArray(m.modes) || m.modes.length === 0) throw new ManifestError("no install modes");
-  if (!m.zip || !HEX64.test(m.zip.sha256) || !Number.isSafeInteger(m.zip.size)) throw new ManifestError("bad zip entry");
+  if (!m.zip || !hash(m.zip.sha256) || !Number.isSafeInteger(m.zip.size)) throw new ManifestError("bad zip entry");
   const parts = m.zip.parts;
   if (!Array.isArray(parts) || parts.length === 0) throw new ManifestError("no zip parts");
   let sum = 0;
   for (const p of parts) {
-    if (!p.name || !HEX64.test(p.sha256) || !Number.isSafeInteger(p.size) || p.size <= 0 || p.size > MAX_PART_SIZE) {
+    if (!p.name || !hash(p.sha256) || !Number.isSafeInteger(p.size) || p.size <= 0 || p.size > MAX_PART_SIZE) {
       throw new ManifestError(`bad zip part ${p.name}`);
     }
     sum += p.size;

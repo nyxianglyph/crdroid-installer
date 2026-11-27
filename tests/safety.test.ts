@@ -111,3 +111,10 @@ describe("command filter", () => {
     blocked("getvar:a b");
   });
 });
+
+describe("own builds", () => {
+  it("only rothko takes an unchecked zip", () => {
+    expect(rothko.ownBuilds).toBe(true);
+    expect(degas.ownBuilds).toBe(false);
+  });
+});

@@ -404,7 +404,9 @@ export class Installer {
     }
     progress(img.size);
     const got = digest();
-    if (got !== img.sha256) {
+    // an own build has no hash to compare with (manifest.unverified)
+    const unchecked = this.o.manifest.unverified === true && this.o.device.ownBuilds;
+    if (!unchecked && got !== img.sha256) {
       throw new InstallError(
         `${p}.img changed while it was being written (hash mismatch). Stopping.`,
         step.id,

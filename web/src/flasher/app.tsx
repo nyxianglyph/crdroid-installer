@@ -11,6 +11,7 @@ import { type PhoneConnector, simConnector, usbConnector } from "./phone";
 import { BuildStep, DeviceStep } from "./steps-choose";
 import { type FilesSource, FilesStep } from "./step-files";
 import { InstallStep } from "./step-install";
+import { OwnFilesStep } from "./step-own";
 import { PhoneStep } from "./step-phone";
 import { loadInstallState, saveInstallState } from "./storage";
 import { webUsbSupported } from "./usb";
@@ -117,12 +118,15 @@ export function App() {
     void chooseRelease(r).then(() => setStep("files"));
   }
 
+  /** No published build, the phone takes the user's own zip. */
+  const own = !!device && device.releases.length === 0 && device.ownBuilds;
+
   const reachable = (k: StepKey) => {
     if (step === "install" && !installed) return false;
     const i = ORDER.indexOf(k);
     if (i <= 0) return true;
     if (i === 1) return !!device;
-    if (i === 2) return !!manifest && !!mode;
+    if (i === 2) return (!!manifest || own) && !!mode;
     if (i === 3) return !!pkg;
     return false;
   };
@@ -130,8 +134,16 @@ export function App() {
 
   const railText: Record<StepKey, [string, string | null]> = {
     device: ["Phone", device ? device.name : null],
-    build: ["Build", release && mode ? `${variantName(release.variant)}, ${mode === "clean" ? "clean" : "update"}` : null],
-    files: ["Files", pkg ? (pkg.source === "download" ? "Downloaded, checked" : "Checked") : null],
+    build: [
+      "Build",
+      mode && (release || own)
+        ? `${release ? variantName(release.variant) : "Own build"}, ${mode === "clean" ? "clean" : "update"}`
+        : null,
+    ],
+    files: [
+      "Files",
+      pkg ? (pkg.pkg.manifest.unverified ? "Not checked" : pkg.source === "download" ? "Downloaded, checked" : "Checked") : null,
+    ],
     phone: ["Connect", null],
     install: ["Install", installed ? "Done" : null],
   };
@@ -212,7 +224,24 @@ export function App() {
               onNext={() => setStep("files")}
             />
           )}
-          {step === "files" && manifest && (
+          {step === "files" && own && device && (
+            <OwnFilesStep
+              key={device.codename}
+              device={getDevice(device.codename)!}
+              current={pkg?.pkg ?? null}
+              onReady={(p) => {
+                setManifest(p.manifest);
+                setPkg({ pkg: p, source: "local" });
+              }}
+              onCleared={() => {
+                setPkg(null);
+                setManifest(null);
+              }}
+              onBack={() => setStep("build")}
+              onNext={() => setStep("phone")}
+            />
+          )}
+          {step === "files" && !own && manifest && (
             <FilesStep
               key={manifest.id}
               manifest={manifest}

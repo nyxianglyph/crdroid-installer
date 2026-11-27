@@ -269,7 +269,15 @@ function Confirm(props: {
         <dl class="facts">
           <dt>Build</dt>
           <dd>
-            {m.rom} {m.android}.0 v{m.version} {variantName(m.variant)}, {formatDate(m.date)}
+            {m.unverified ? (
+              <>
+                Your own zip, <code>{m.zip.name}</code> (not checked)
+              </>
+            ) : (
+              <>
+                {m.rom} {m.android}.0 v{m.version} {variantName(m.variant)}, {formatDate(m.date)}
+              </>
+            )}
           </dd>
           <dt>Install type</dt>
           <dd>{clean ? "Clean install" : "Update, apps and data are kept"}</dd>

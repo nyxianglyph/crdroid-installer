@@ -98,6 +98,8 @@ export function buildsFromReleases(repo: string, releases: GhRelease[]): { build
       const m = raw as ReleaseManifest;
       const where = `${repo} ${r.tag_name} ${m?.zip?.name ?? "?"}`;
       try {
+        // a published build always carries hashes
+        if (m?.unverified !== undefined) throw new Error("a published build cannot be unverified");
         validateManifest(m);
       } catch (e) {
         skipped.push(`${where}: ${(e as Error).message}`);

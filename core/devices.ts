@@ -22,6 +22,12 @@ export interface DeviceProfile {
   extraBlocked: readonly string[];
   /** Shown as a "test build" device. */
   testing: boolean;
+  /**
+   * Accepts a zip the user built: its images are written without a hash check
+   * (only their names and sizes are read). The partition plan and the block
+   * lists above still apply.
+   */
+  ownBuilds: boolean;
 }
 
 const BOOT_CHAIN = [
@@ -58,6 +64,7 @@ const degas: DeviceProfile = Object.freeze({
   firmware: "HyperOS Global OS3.0.305.0.WNEMIXM",
   extraBlocked: [],
   testing: false,
+  ownBuilds: false,
 });
 
 const rothko: DeviceProfile = Object.freeze({
@@ -71,6 +78,7 @@ const rothko: DeviceProfile = Object.freeze({
   firmware: "HyperOS Global OS3.0.304.0.WNNMIXM",
   extraBlocked: ["display_dbi", "pvmfw", "ise"],
   testing: true,
+  ownBuilds: true,
 });
 
 export const DEVICES: Readonly<Record<string, DeviceProfile>> = Object.freeze({ degas, rothko });

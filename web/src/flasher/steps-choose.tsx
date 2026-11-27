@@ -53,13 +53,14 @@ export function DeviceStep(props: {
           {props.devices.map((d) => {
             const latest = d.releases.find((r) => r.latest) ?? d.releases[0];
             const empty = d.releases.length === 0;
+            const own = empty && d.ownBuilds;
             return (
               <button
                 key={d.codename}
                 class="option"
                 role="radio"
                 aria-checked={props.selected === d.codename}
-                disabled={empty}
+                disabled={empty && !own}
                 onClick={() => props.onPick(d)}
               >
                 <span class="glyph">
@@ -74,7 +75,9 @@ export function DeviceStep(props: {
                     {d.testing && <span class="pill warn">Test build</span>}
                   </span>
                   <span class="d">
-                    {empty
+                    {own
+                      ? "No build published yet · install a zip you built"
+                      : empty
                       ? "No build published yet"
                       : `${latest!.rom} ${latest!.android}.0 · v${latest!.version} · ${channelName(latest!.channel)}`}
                   </span>
@@ -132,17 +135,31 @@ export function BuildStep(props: {
     return [...m.entries()];
   }, [device]);
   const modes = release?.modes ?? device.modes;
+  const own = device.releases.length === 0 && device.ownBuilds;
 
   return (
     <section class="panel" aria-labelledby="h-build">
       <header class="panel-head">
         <span class="label">Step 2</span>
-        <h1 id="h-build">Pick a build for the {device.name}</h1>
+        <h1 id="h-build">{own ? `Install your own build on the ${device.name}` : `Pick a build for the ${device.name}`}</h1>
         <p>
-          GApps comes with Google apps and Play Store. Vanilla has no Google apps. Both are the same system otherwise.
+          {own
+            ? "No build of this phone is published yet. On the next step you choose a crDroid fastboot zip you built yourself."
+            : "GApps comes with Google apps and Play Store. Vanilla has no Google apps. Both are the same system otherwise."}
         </p>
       </header>
 
+      {own && (
+        <div class="notice warn">
+          <Alert class="icon" />
+          <div>
+            <strong>Your own zip is not checked.</strong> Published builds are compared image by image before anything
+            is written. A zip you choose for the {device.name} is written as it is.
+          </div>
+        </div>
+      )}
+
+      {!own && (
       <div class="options" role="radiogroup" aria-label="Build">
         {byVariant.flatMap(([variant, list]) =>
           list.map((r, i) => (
@@ -172,6 +189,7 @@ export function BuildStep(props: {
           )),
         )}
       </div>
+      )}
 
       {release?.changelog && (
         <>
@@ -220,7 +238,7 @@ export function BuildStep(props: {
           <Back /> Back
         </button>
         <span class="grow" />
-        <button class="btn primary" disabled={!release || !props.mode} onClick={props.onNext}>
+        <button class="btn primary" disabled={(!release && !own) || !props.mode} onClick={props.onNext}>
           Continue <Arrow />
         </button>
       </div>

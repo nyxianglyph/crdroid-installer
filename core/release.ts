@@ -128,6 +128,7 @@ export class ReleasePackage {
    * to the phone before this resolves.
    */
   async verify(onProgress: (done: number, total: number, partition: string) => void, signal?: AbortSignal): Promise<void> {
+    if (this.manifest.unverified) return; // the user's own build: nothing to compare with
     const total = this.manifest.images.reduce((a, i) => a + i.size, 0);
     let done = 0;
     for (const img of this.manifest.images) {
@@ -145,4 +146,41 @@ export class ReleasePackage {
       }
     }
   }
+}
+
+const OWN_NAME = /^crDroid-(\d+)\.\d+-v([\d.]+)-([a-z0-9]+)-([a-z0-9]+)-(gapps|vanilla)-(\d{4})(\d{2})(\d{2})-fastboot\.zip$/i;
+
+/**
+ * Manifest for a zip the user built themselves: sizes and CRCs from the zip
+ * directory, no hashes. The file name fills in what it can.
+ */
+export async function ownBuildManifest(
+  src: ByteSource,
+  fileName: string,
+  device: DeviceProfile,
+  id: string,
+): Promise<ReleaseManifest> {
+  if (!device.ownBuilds) throw new ReleaseError(`Only published builds can be installed on the ${device.name}.`);
+  const images = findImages(await readCentralDirectory(src), device);
+  const n = OWN_NAME.exec(fileName.replace(/ \(\d+\)(?=\.zip$)/, ""));
+  return {
+    schema: 1,
+    id,
+    device: device.codename,
+    rom: "crDroid",
+    android: n?.[1] ?? "",
+    version: n?.[2] ?? "",
+    channel: n?.[4]?.toLowerCase() ?? "",
+    variant: n?.[5]?.toLowerCase() ?? "",
+    date: n ? `${n[6]}-${n[7]}-${n[8]}` : "",
+    firmware: device.firmware,
+    modes: [...device.modes],
+    changelog: "",
+    zip: { name: fileName, size: src.size, sha256: "", parts: [{ name: fileName, size: src.size, sha256: "" }] },
+    images: imagePartitions(device).map((p) => {
+      const e = images.get(p)!;
+      return { partition: p, size: e.size, sha256: "", crc32: e.crc32.toString(16).padStart(8, "0") };
+    }),
+    unverified: true,
+  };
 }

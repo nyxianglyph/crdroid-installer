@@ -31,6 +31,8 @@ export interface DeviceSummary {
   name: string;
   firmware: string;
   testing: boolean;
+  /** Takes a zip the user built, unchecked (see DeviceProfile.ownBuilds). */
+  ownBuilds: boolean;
   modes: InstallMode[];
   releases: ReleaseSummary[];
 }
@@ -118,6 +120,7 @@ export const api = {
       name: d.name,
       firmware: d.firmware,
       testing: d.testing,
+      ownBuilds: d.ownBuilds,
       modes: [...d.modes],
       releases: loaded.filter((r) => r.device === d.codename),
     }));
