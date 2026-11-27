@@ -13,6 +13,12 @@ import { PART, partName } from "./parts";
 
 /** Bytes per request. PART is a multiple of it. */
 const CHUNK = 32 * 1024 * 1024;
+/**
+ * Requests in flight. One request at a time leaves the line idle between
+ * requests (about 7 MB/s through the proxy); pieces are fetched ahead in
+ * parallel but always written in order, so a resume stays a simple prefix.
+ */
+const PARALLEL = 4;
 
 export interface DownloadSource {
   url: string;
@@ -29,6 +35,7 @@ interface Start {
 }
 
 let stopRequested = false;
+let inFlight: AbortController | null = null;
 
 const post = (m: unknown) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m);
 
@@ -91,61 +98,97 @@ async function run(m: Start) {
   }
 
   post({ type: "progress", received: pos, size: m.size, resumed: pos > 0 });
+
+  // one piece: starts at a multiple of CHUNK in the zip, never spans two parts
+  const plan = (start: number) => {
+    const at = locate(m.sources, start);
+    const stop = Math.min(m.size, at.end, (Math.floor(start / CHUNK) + 1) * CHUNK);
+    return { start, stop, url: at.source.url, from: at.offset, to: at.offset + (stop - start) - 1 };
+  };
+  const controller = new AbortController();
+  inFlight = controller;
+  const fetchPiece = async (r: ReturnType<typeof plan>): Promise<ArrayBuffer> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch(r.url, {
+          headers: { Range: `bytes=${r.from}-${r.to}` },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (res.status === 403 || res.status === 404) throw new Fatal(`the download server answered ${res.status}`);
+        let buf: ArrayBuffer;
+        if (res.status === 206 || (res.status === 200 && r.from === 0)) buf = await res.arrayBuffer();
+        else throw new Error(`the download server answered ${res.status}`);
+        // a 200 for a part smaller than one piece carries the whole part
+        if (buf.byteLength !== r.to - r.from + 1) throw new Error("the connection ended early");
+        return buf;
+      } catch (e) {
+        if (e instanceof Fatal || controller.signal.aborted || attempt >= 8) throw e;
+        post({ type: "retry", attempt, received: pos });
+        await new Promise((ok) => setTimeout(ok, Math.min(20000, 1000 * 2 ** attempt)));
+      }
+    }
+  };
+
+  const queue: Array<ReturnType<typeof plan> & { data: Promise<ArrayBuffer> }> = [];
+  let next = pos;
+  const fill = () => {
+    while (queue.length < PARALLEL && next < m.size) {
+      const r = plan(next);
+      const data = fetchPiece(r);
+      data.catch(() => {}); // awaited in order below; avoid an unhandled rejection meanwhile
+      queue.push({ ...r, data });
+      next = r.stop;
+    }
+  };
+
   let handle: SyncHandle | null = null;
   let handleIndex = -1;
   let finished = false;
   try {
-    let failures = 0;
-    while (pos < m.size) {
+    fill();
+    while (queue.length) {
+      const job = queue[0]!;
+      let buf: ArrayBuffer;
+      try {
+        buf = await job.data;
+      } catch (e) {
+        controller.abort();
+        if (stopRequested) post({ type: "stopped", received: pos });
+        else post({ type: "error", message: e instanceof Error ? e.message : String(e), received: pos });
+        return;
+      }
       if (stopRequested) {
+        controller.abort();
         post({ type: "stopped", received: pos });
         return;
       }
-      const index = Math.floor(pos / PART);
+      queue.shift();
+      const index = Math.floor(job.start / PART);
       if (index !== handleIndex) {
         handle?.flush();
         handle?.close();
         handle = await openPart(root, partName(m.name, index));
         handleIndex = index;
-        handle.truncate(pos - index * PART); // drop a half-written tail
+        handle.truncate(job.start - index * PART); // drop a half-written tail
       }
-      // chunks start at multiples of CHUNK in the zip and never span two parts
-      const at = locate(m.sources, pos);
-      const stop = Math.min(m.size, at.end, (Math.floor(pos / CHUNK) + 1) * CHUNK);
-      const from = at.offset;
-      const to = from + (stop - pos) - 1;
-      let buf: ArrayBuffer;
-      try {
-        const res = await fetch(at.source.url, { headers: { Range: `bytes=${from}-${to}` }, cache: "no-store" });
-        if (res.status === 403 || res.status === 404) throw new Fatal(`the download server answered ${res.status}`);
-        if (res.status === 200 && from === 0 && to === at.source.size - 1) buf = await res.arrayBuffer();
-        else if (res.status === 206) buf = await res.arrayBuffer();
-        else throw new Error(`the download server answered ${res.status}`);
-        if (buf.byteLength !== to - from + 1) throw new Error("the connection ended early");
-      } catch (e) {
-        if (e instanceof Fatal || ++failures > 8) {
-          post({ type: "error", message: e instanceof Error ? e.message : String(e), received: pos });
-          return;
-        }
-        post({ type: "retry", attempt: failures, received: pos });
-        await new Promise((r) => setTimeout(r, Math.min(20000, 1000 * 2 ** failures)));
-        continue;
-      }
-      failures = 0;
-      const wrote = handle!.write(new Uint8Array(buf), { at: pos - index * PART });
+      const wrote = handle!.write(new Uint8Array(buf), { at: job.start - index * PART });
       if (wrote !== buf.byteLength) {
+        controller.abort();
         post({ type: "error", message: "the browser refused to store more data (disk full or storage limit)", received: pos });
         return;
       }
-      pos += buf.byteLength;
+      pos = job.stop;
       if (pos % (4 * CHUNK) === 0) handle!.flush();
       post({ type: "progress", received: pos, size: m.size });
+      fill();
     }
     finished = true;
   } finally {
     // the page can only read a stored file once its handle is closed
     handle?.flush();
     handle?.close();
+    inFlight = null;
   }
   if (finished) post({ type: "done", received: m.size });
 }
@@ -154,6 +197,7 @@ self.onmessage = (e: MessageEvent) => {
   const m = e.data as Start | { cmd: "stop" };
   if (m.cmd === "stop") {
     stopRequested = true;
+    inFlight?.abort(); // pausing should not wait for the pieces in flight
     return;
   }
   run(m).catch((err) => post({ type: "error", message: err instanceof Error ? err.message : String(err) }));
