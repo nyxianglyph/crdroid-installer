@@ -41,6 +41,20 @@ export const RELEASE_REPOS = String(import.meta.env.VITE_RELEASE_REPOS ?? "")
   .map((s) => s.trim())
   .filter((s) => /^[\w.-]+\/[\w.-]+$/.test(s));
 const API = String(import.meta.env.VITE_GITHUB_API || "https://api.github.com").replace(/\/+$/, "");
+/** CORS proxy in front of the GitHub release files (cf-worker/), if this build has one. */
+const ASSET_PROXY = String(import.meta.env.VITE_ASSET_PROXY ?? "").replace(/\/+$/, "");
+
+/**
+ * Where the page itself can fetch a release file: through the proxy for
+ * GitHub files, as is for files of this site (development). Null when the
+ * browser would refuse to read it (GitHub sends no CORS headers).
+ */
+export function downloadUrl(url: string): string | null {
+  const u = new URL(url, location.href);
+  if (u.origin === location.origin) return u.href;
+  if (u.hostname === "github.com" && ASSET_PROXY) return `${ASSET_PROXY}${u.pathname}`;
+  return null;
+}
 
 async function releasesOf(repo: string): Promise<GhRelease[]> {
   // The browser cache revalidates with the ETag GitHub sends; a 304 does not

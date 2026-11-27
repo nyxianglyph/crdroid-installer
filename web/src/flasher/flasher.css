@@ -392,6 +392,30 @@
   color: var(--text-3);
 }
 
+.other-way {
+  padding: 2px 4px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.other-way summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--text-2);
+  list-style-position: inside;
+}
+.other-way summary:hover {
+  color: var(--text);
+}
+.other-way[open] summary {
+  margin-bottom: 10px;
+}
+.other-way .fine {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
 .part-list {
   list-style: none;
   margin: 0;

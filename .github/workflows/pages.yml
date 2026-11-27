@@ -32,6 +32,7 @@ jobs:
         env:
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
           VITE_RELEASE_REPOS: ${{ vars.RELEASE_REPOS || github.repository }}
+          VITE_ASSET_PROXY: ${{ vars.ASSET_PROXY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-web

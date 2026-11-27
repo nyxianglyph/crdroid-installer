@@ -5,3 +5,4 @@ dev/
 .env.local
 *.log
 .claude/
+.wrangler/

@@ -4,10 +4,10 @@ import { getDevice, type InstallMode } from "../../../core/devices";
 import { type InstallEvent, InstallError, Installer, type InstallState, type Step } from "../../../core/installer";
 import type { ReleaseManifest } from "../../../core/manifest";
 import type { ReleasePackage } from "../../../core/release";
-import { Alert, Check, Refresh, Terminal, Usb } from "../ui/icons";
+import { Alert, Check, Refresh, Terminal, Trash, Usb } from "../ui/icons";
 import { formatBytes, formatDuration } from "./api";
 import type { PhoneConnector } from "./phone";
-import { saveInstallState } from "./storage";
+import { removeStored, saveInstallState } from "./storage";
 import type { ConnectorState } from "./usb";
 import { keepAwake } from "./wake";
 
@@ -18,6 +18,8 @@ export function InstallStep(props: {
   manifest: ReleaseManifest;
   mode: InstallMode;
   pkg: ReleasePackage;
+  /** The zip sits in the browser's storage and can be removed afterwards. */
+  downloaded: boolean;
   connector: PhoneConnector;
   resume: InstallState | null;
   log: string[];
@@ -35,6 +37,7 @@ export function InstallStep(props: {
   const [status, setStatus] = useState<Status>({ k: "running" });
   const [wait, setWait] = useState<ConnectorState | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const rate = useRef<Array<[number, number]>>([]);
   const [speed, setSpeed] = useState(0);
   const runId = useRef(0);
@@ -175,6 +178,17 @@ export function InstallStep(props: {
             FASTBOOT shows, save the log below and get in touch.
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            {props.downloaded && !removed && (
+              <button
+                class="btn small"
+                onClick={async () => {
+                  await removeStored(m.id);
+                  setRemoved(true);
+                }}
+              >
+                <Trash size={16} /> Free {formatBytes(m.zip.size)} (remove the downloaded zip)
+              </button>
+            )}
             <button class="btn small quiet" onClick={saveLog}>
               <Terminal size={16} /> Save log
             </button>

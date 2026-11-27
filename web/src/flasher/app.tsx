@@ -9,7 +9,7 @@ import { Check, Refresh } from "../ui/icons";
 import { RELEASE_REPOS, api, type DeviceSummary, type ReleaseSummary, formatDate, variantName } from "./api";
 import { type PhoneConnector, simConnector, usbConnector } from "./phone";
 import { BuildStep, DeviceStep } from "./steps-choose";
-import { FilesStep } from "./step-files";
+import { type FilesSource, FilesStep } from "./step-files";
 import { InstallStep } from "./step-install";
 import { PhoneStep } from "./step-phone";
 import { loadInstallState, saveInstallState } from "./storage";
@@ -26,7 +26,7 @@ export function App() {
   const [release, setRelease] = useState<ReleaseSummary | null>(null);
   const [manifest, setManifest] = useState<ReleaseManifest | null>(null);
   const [mode, setMode] = useState<InstallMode | null>(null);
-  const [pkg, setPkg] = useState<ReleasePackage | null>(null);
+  const [pkg, setPkg] = useState<{ pkg: ReleasePackage; source: FilesSource } | null>(null);
   const [carry, setCarry] = useState<File[] | null>(null);
   const [connector, setConnector] = useState<PhoneConnector | null>(null);
   const [resume, setResume] = useState<InstallState | null>(null);
@@ -131,7 +131,7 @@ export function App() {
   const railText: Record<StepKey, [string, string | null]> = {
     device: ["Phone", device ? device.name : null],
     build: ["Build", release && mode ? `${variantName(release.variant)}, ${mode === "clean" ? "clean" : "update"}` : null],
-    files: ["Files", pkg ? "Checked" : null],
+    files: ["Files", pkg ? (pkg.source === "download" ? "Downloaded, checked" : "Checked") : null],
     phone: ["Connect", null],
     install: ["Install", installed ? "Done" : null],
   };
@@ -217,7 +217,7 @@ export function App() {
               key={manifest.id}
               manifest={manifest}
               current={pkg}
-              onReady={setPkg}
+              onReady={(p, source) => setPkg({ pkg: p, source })}
               onCleared={() => setPkg(null)}
               carry={carry}
               onSwitchRelease={(id, files) => {
@@ -252,7 +252,8 @@ export function App() {
             <InstallStep
               manifest={manifest}
               mode={mode}
-              pkg={pkg}
+              pkg={pkg.pkg}
+              downloaded={pkg.source === "download"}
               connector={connector}
               resume={resume}
               log={log.current}
