@@ -77,6 +77,21 @@ function die(msg: string): never {
   process.exit(1);
 }
 
+/** An error that still runs the cleanup in finally blocks. */
+function fail(msg: string): never {
+  throw new Error(msg);
+}
+
+/** GitHub lists a new draft a moment after creating it. */
+function waitForRelease(repo: string, tag: string): GhRelease {
+  for (let i = 0; i < 15; i++) {
+    const r = releaseByTag(repo, tag);
+    if (r) return r;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+  fail("the draft release did not show up");
+}
+
 function gh(args: string[], opts: { quiet?: boolean } = {}): string {
   const r = spawnSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", opts.quiet ? "pipe" : "inherit"] });
   if (r.error) die(`gh could not be started: ${r.error.message}`);
@@ -85,9 +100,10 @@ function gh(args: string[], opts: { quiet?: boolean } = {}): string {
 }
 
 function releaseByTag(repo: string, tag: string): GhRelease | null {
-  // drafts have no tag yet, so look through the list (it includes drafts for the owner)
-  const list = JSON.parse(gh(["api", "--paginate", "--slurp", `repos/${repo}/releases?per_page=100`], { quiet: true })) as GhRelease[][];
-  return list.flat().find((r) => r.tag_name === tag) ?? null;
+  // drafts have no tag yet, so look through the list (it includes drafts for
+  // the owner); the newest 100 are enough, and older gh has no --slurp
+  const list = JSON.parse(gh(["api", `repos/${repo}/releases?per_page=100`], { quiet: true })) as GhRelease[];
+  return list.find((r) => r.tag_name === tag) ?? null;
 }
 
 async function main() {
@@ -154,8 +170,7 @@ async function main() {
       console.log(`\ncontinuing draft release ${tag} in ${repo}`);
       gh(["release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", notesFile, `--prerelease=${a.prerelease}`]);
     }
-    rel = releaseByTag(repo, tag);
-    if (!rel) die("the draft release did not show up");
+    rel = waitForRelease(repo, tag);
 
     for (let i = 0; i < manifests.length; i++) {
       const m = manifests[i]!;
@@ -176,7 +191,7 @@ async function main() {
         }
         const work = resolve(a.workDir ?? dirname(zip));
         const fs = statfsSync(work);
-        if (fs.bavail * fs.bsize < p.size + 256e6) die(`not enough free space in ${work} for ${p.name} (${(p.size / 1e9).toFixed(2)} GB)`);
+        if (fs.bavail * fs.bsize < p.size + 256e6) fail(`not enough free space in ${work} for ${p.name} (${(p.size / 1e9).toFixed(2)} GB)`);
         const dir = mkdtempSync(join(work, ".wf-part-"));
         const file = join(dir, p.name);
         try {
@@ -193,12 +208,12 @@ async function main() {
     // GitHub hashes every asset; compare with the manifests before publishing
     rel = releaseByTag(repo, tag)!;
     const embedded = extractManifests(rel.body ?? "").manifests as ReleaseManifest[];
-    if (embedded.length !== manifests.length) die("the release notes on GitHub do not carry the manifests");
+    if (embedded.length !== manifests.length) fail("the release notes on GitHub do not carry the manifests");
     for (const m of manifests) {
       for (const p of m.zip.parts) {
         const x = rel.assets.find((y) => y.name === p.name);
-        if (!x || x.size !== p.size) die(`${p.name} is missing or has the wrong size on GitHub; run again`);
-        if (x.digest && x.digest !== `sha256:${p.sha256}`) die(`${p.name} on GitHub has a different SHA-256; run again`);
+        if (!x || x.size !== p.size) fail(`${p.name} is missing or has the wrong size on GitHub; run again`);
+        if (x.digest && x.digest !== `sha256:${p.sha256}`) fail(`${p.name} on GitHub has a different SHA-256; run again`);
       }
     }
     gh(["release", "edit", tag, "--repo", repo, "--draft=false"]);
