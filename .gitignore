@@ -6,3 +6,4 @@ dev/
 *.log
 .claude/
 .wrangler/
+.dev.vars

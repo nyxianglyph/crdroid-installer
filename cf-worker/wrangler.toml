@@ -6,3 +6,11 @@ workers_dev = true
 [vars]
 ALLOWED_REPOS = "nyxianglyph/crdroid-installer"
 ALLOWED_ORIGINS = "https://nyxianglyph.github.io,http://localhost:5173,http://localhost:4173"
+
+[[durable_objects.bindings]]
+name = "REMOTE"
+class_name = "RemoteRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RemoteRoom"]

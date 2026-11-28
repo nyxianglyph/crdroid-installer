@@ -830,3 +830,57 @@ footer.foot {
     flex-wrap: wrap;
   }
 }
+
+/* --- remote support ---------------------------------------------------- */
+
+.single {
+  max-width: 760px;
+}
+.layout[hidden] {
+  display: none;
+}
+.remote-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.remote-join .field {
+  flex: 0 1 220px;
+}
+.remote-join .fine {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.id-input {
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.id-input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+.remote-log {
+  margin-top: 0;
+}
+.remote-log .t {
+  color: var(--text-3);
+  margin-right: 6px;
+}
+.remote-log .l-open {
+  color: var(--text);
+}
+.remote-log .l-blocked {
+  color: var(--danger);
+}
+.remote-log .l-warn {
+  color: var(--warn);
+}
+@media (max-width: 560px) {
+  .remote-join .field,
+  .remote-join .btn {
+    flex: 1 1 100%;
+  }
+}

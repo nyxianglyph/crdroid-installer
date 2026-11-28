@@ -59,10 +59,13 @@ function devReleases(): Plugin {
 /**
  * Built page only: GitHub Pages cannot send headers, so the policy goes into
  * a meta tag. hash-wasm needs wasm-unsafe-eval; the only other origins the
- * page talks to are the GitHub API and the download proxy.
+ * page talks to are the GitHub API, the download proxy and the support relay.
  */
-function csp(api: string, proxy: string): Plugin {
+function csp(api: string, proxy: string, relay: string): Plugin {
   const origins = [api, proxy].filter((x) => x.startsWith("http")).map((x) => new URL(x).origin);
+  // remote support relay: same Worker as the proxy unless set apart
+  const ws = relay || proxy.replace(/^http/, "ws");
+  if (ws.startsWith("ws")) origins.push(new URL(ws).origin);
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
@@ -90,7 +93,7 @@ export default defineConfig(({ mode }) => {
     envDir: __dirname,
     base: env.VITE_BASE || "/",
     publicDir: "public",
-    plugins: [preact(), devReleases(), csp(api, env.VITE_ASSET_PROXY || "")],
+    plugins: [preact(), devReleases(), csp(api, env.VITE_ASSET_PROXY || "", env.VITE_REMOTE_RELAY || "")],
     build: {
       outDir: "../dist-web",
       emptyOutDir: true,

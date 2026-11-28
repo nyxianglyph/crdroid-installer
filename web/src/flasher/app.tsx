@@ -5,13 +5,14 @@ import { safetyFor } from "../../../core/installer";
 import type { ReleaseManifest } from "../../../core/manifest";
 import { validateManifest } from "../../../core/manifest";
 import type { ReleasePackage } from "../../../core/release";
-import { Check, Refresh } from "../ui/icons";
+import { Check, Refresh, Terminal } from "../ui/icons";
 import { RELEASE_REPOS, api, type DeviceSummary, type ReleaseSummary, formatDate, variantName } from "./api";
 import { type PhoneConnector, simConnector, usbConnector } from "./phone";
 import { BuildStep, DeviceStep } from "./steps-choose";
 import { type FilesSource, FilesStep } from "./step-files";
 import { InstallStep } from "./step-install";
 import { OwnFilesStep } from "./step-own";
+import { RemoteSupport } from "./remote";
 import { PhoneStep } from "./step-phone";
 import { loadInstallState, saveInstallState } from "./storage";
 import { webUsbSupported } from "./usb";
@@ -34,6 +35,7 @@ export function App() {
   const [pending, setPending] = useState<InstallState | null>(() => loadInstallState());
   const [installed, setInstalled] = useState(false);
   const [, bump] = useState(0);
+  const [support, setSupport] = useState(() => location.hash === "#support");
   const log = useRef<string[]>([]);
   const slotRef = useRef<"a" | "b" | null>(null);
   const ctx = useRef<{ device: string | null; mode: InstallMode }>({ device: null, mode: "clean" });
@@ -69,6 +71,12 @@ export function App() {
       .devices()
       .then(setDevices)
       .catch((e) => setLoadError((e as Error).message));
+  }, []);
+
+  useEffect(() => {
+    const on = () => setSupport(location.hash === "#support");
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
   }, []);
 
   useEffect(() => {
@@ -159,9 +167,20 @@ export function App() {
           <div class="sub">Unofficial builds for the Xiaomi 14T and 14T Pro</div>
         </div>
         <span class="grow" />
+        {!support && step !== "install" && (
+          <a class="btn small quiet" href="#support">
+            <Terminal size={16} /> Remote support
+          </a>
+        )}
       </header>
 
-      {pending && pendingRelease && step === "device" && (
+      {support && (
+        <div class="single">
+          <RemoteSupport onLeave={() => (location.hash = "")} />
+        </div>
+      )}
+
+      {!support && pending && pendingRelease && step === "device" && (
         <div class="card banner">
           <Refresh />
           <span class="grow">
@@ -183,7 +202,7 @@ export function App() {
         </div>
       )}
 
-      <div class="layout">
+      <div class="layout" hidden={support}>
         <nav aria-label="Steps">
           <ol class="rail">
             {ORDER.map((k, i) => {
