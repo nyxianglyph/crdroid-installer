@@ -5,14 +5,18 @@
 //   npm run tech -- [--port 7100] [--relay wss://...] [--id XXXX-XXXX] [--no-adb]
 //
 // The relay only lets in technicians with its password: REMOTE_PASSWORD from
-// the environment, or typed in when asked.
+// the environment, else ~/.config/crdroid-installer/tech-password, else typed
+// in when asked.
 //
 // The bytes are not looked at here; the tester's page reads the headers and
 // refuses the services that leave Android or change partitions.
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { type Socket, createServer } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { ID_ALPHABET, formatId, normalizeId } from "../core/adb-relay";
 
 const DEFAULT_RELAY = "wss://crdroid-files.nyxianglyph.workers.dev";
@@ -60,6 +64,8 @@ function dropTcp() {
 
 async function password(): Promise<string> {
   if (process.env.REMOTE_PASSWORD) return process.env.REMOTE_PASSWORD;
+  const file = join(homedir(), ".config", "crdroid-installer", "tech-password");
+  if (existsSync(file)) return readFileSync(file, "utf8").trim();
   if (!process.stdin.isTTY) die("set REMOTE_PASSWORD or run this in a terminal");
   process.stdout.write("Technician password: ");
   const stdin = process.stdin;
