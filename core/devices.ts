@@ -77,7 +77,7 @@ const rothko: DeviceProfile = Object.freeze({
   modes: ["clean"] as InstallMode[],
   firmware: "HyperOS Global OS3.0.304.0.WNNMIXM",
   extraBlocked: ["display_dbi", "pvmfw", "ise"],
-  testing: true,
+  testing: false,
   ownBuilds: true,
 });
 
